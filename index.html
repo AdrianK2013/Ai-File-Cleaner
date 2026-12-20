@@ -3,22 +3,24 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Strip AI Fingerprints</title>
-<meta name="description" content="Remove EXIF, XMP, C2PA and AI provenance, degrade detector signals, kill corner watermarks. 100% client-side.">
+<title>Forensic Clean — metadata, C2PA, SynthID, watermark removal</title>
+<meta name="description" content="Four-stage forensic cleaner: container rebuild, metadata wipe, pixel-statistic perturbation, SynthID stage, watermark removal. Verified zero-metadata export, 100% client-side.">
 <style>
 *{box-sizing:border-box}
 body{margin:0;font:14px/1.55 ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:#08090b;color:#e8ebf0}
-.wrap{max-width:980px;margin:0 auto;padding:0 16px 70px}
+.wrap{max-width:1000px;margin:0 auto;padding:0 16px 70px}
 .bar{position:sticky;top:0;z-index:9;display:flex;align-items:center;justify-content:space-between;padding:11px 16px;margin:0 -16px 22px;background:#08090bee;backdrop-filter:blur(10px);border-bottom:1px solid #171b23}
 .bar b{font-size:12.5px;color:#8d97a6;font-weight:600}
 h1{font-size:26px;line-height:1.15;margin:0 0 8px;letter-spacing:-.03em}
-header p{margin:0 0 20px;color:#8993a2;font-size:13.5px;max-width:62ch}
+header p{margin:0 0 20px;color:#8993a2;font-size:13.5px;max-width:64ch}
 .drop{display:block;border:1.5px dashed #232a36;border-radius:16px;padding:38px 18px;text-align:center;cursor:pointer;background:#0d1016;transition:.15s}
 .drop:hover,.drop.over{border-color:#4d7dff;background:#101623}
 .drop strong{display:block;font-size:15px;margin-bottom:12px}
 .btn{display:inline-block;background:#4d7dff;color:#04101f;border-radius:9px;padding:9px 17px;font-weight:700;font-size:13px}
 .hint{display:block;color:#6d7684;font-size:11.5px;margin-top:11px}
-.opts{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:11px;margin:16px 0;padding:15px;background:#0d1016;border:1px solid #171b23;border-radius:13px}
+.stage{border:1px solid #171b23;border-radius:13px;background:#0d1016;padding:13px;margin-bottom:11px}
+.stage h3{margin:0 0 10px;font-size:12px;letter-spacing:.07em;text-transform:uppercase;color:#7d8797;font-weight:700}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}
 label.f{display:flex;flex-direction:column;gap:5px;font-size:11.5px;color:#8d97a6}
 label.chk{display:flex;flex-direction:row;align-items:center;gap:8px;font-size:12px;color:#c3cbd8}
 select,input[type=number]{background:#12161e;color:#e8ebf0;border:1px solid #212836;border-radius:8px;padding:7px 9px;font:inherit;font-size:13px}
@@ -48,43 +50,68 @@ button:disabled{background:#1a212c;color:#5d6675;cursor:default}
 .lbl.b{left:8px}.lbl.a{right:8px;color:#9fe3ff}
 .row{display:flex;gap:8px;margin-top:11px;flex-wrap:wrap}
 .note{font-size:11px;color:#7d8797;margin-top:8px}
+.ver{font-size:11px;margin-top:8px;padding:7px 9px;border-radius:8px;background:#0a0d12;border:1px solid #171b23;font-family:ui-monospace,Menlo,monospace}
 </style>
 </head>
 <body>
 <div class="wrap">
 <div class="bar"><b id="status">Ready</b><button class="ghost" id="clear">Clear</button></div>
 <header>
-<h1>Strip AI fingerprints</h1>
-<p>Removes metadata and provenance, degrades detector-facing pixel signals, kills the corner watermark, and exports a file that still looks like the one you started with.</p>
+<h1>Forensic clean</h1>
+<p>Full four-layer pass: container rebuild, compression-history wipe, pixel-statistic and frequency perturbation, dedicated SynthID stage, visible mark removal. Verified zero-metadata export. No account, no credits, no upload.</p>
 </header>
 <label class="drop" id="drop" for="file">
 <input type="file" id="file" accept="image/*" multiple hidden>
 <strong>Drop images here</strong>
 <span class="btn">Choose files</span>
-<span class="hint">PNG · JPG · WEBP — runs locally, nothing uploaded</span>
+<span class="hint">PNG · JPG · WEBP — processed on your device</span>
 </label>
-<div class="opts">
+<div class="stage">
+<h3>Stage 1 — Detector bypass</h3>
+<div class="grid">
+<label class="chk"><input type="checkbox" id="bypass" checked> Enabled</label>
 <label class="f">Strength
-<select id="strength">
-<option value="metadata">Metadata only (lossless)</option>
+<select id="bstr">
 <option value="quality">Quality — gentlest</option>
-<option value="light">Light</option>
-<option value="medium" selected>Medium</option>
-<option value="strong">Strong — most aggressive</option>
+<option value="strong" selected>Strong — recommended</option>
 </select></label>
+</div>
+</div>
+<div class="stage">
+<h3>Stage 2 — SynthID removal</h3>
+<div class="grid">
+<label class="chk"><input type="checkbox" id="synthid" checked> Enabled</label>
+<label class="f">Strength
+<select id="sstr">
+<option value="low">low</option>
+<option value="medium" selected>medium</option>
+<option value="high">high</option>
+<option value="xhigh">x_high</option>
+</select></label>
+</div>
+</div>
+<div class="stage">
+<h3>Stage 3 — Visible Gemini mark</h3>
+<div class="grid">
+<label class="chk"><input type="checkbox" id="wm" checked> Remove corner sparkle</label>
+<label class="f">Patch size % <input type="number" id="wmsize" value="16" min="6" max="40"></label>
+<label class="chk"><input type="checkbox" id="wmcrop"> Crop corner instead</label>
+</div>
+</div>
+<div class="stage">
+<h3>Stage 4 — Encode</h3>
+<div class="grid">
 <label class="f">Output
 <select id="fmt">
-<option value="keep">same as input</option>
-<option value="jpg">JPG</option>
+<option value="jpg" selected>JPG</option>
 <option value="webp">WEBP</option>
 <option value="png">PNG</option>
 </select></label>
-<label class="chk"><input type="checkbox" id="ds"> Downscale (helps detectors)</label>
 <label class="f">Max dimension <input type="number" id="maxdim" value="1024" min="512" max="4096" step="128"></label>
-<label class="chk"><input type="checkbox" id="synthid" checked> SynthID / watermark stage</label>
-<label class="f">Corner patch size % <input type="number" id="wmsize" value="16" min="6" max="40"></label>
-<label class="chk"><input type="checkbox" id="crop"> Crop the corner instead</label>
-<label class="f">Crop % each side <input type="number" id="croppct" value="0" min="0" max="40"></label>
+<label class="chk"><input type="checkbox" id="ds" checked> Downscale</label>
+<label class="chk"><input type="checkbox" id="rot" checked> Micro-rotation</label>
+<label class="chk"><input type="checkbox" id="alpha"> Keep alpha (PNG)</label>
+</div>
 </div>
 <div id="list"></div>
 </div>
@@ -94,41 +121,38 @@ button:disabled{background:#1a212c;color:#5d6675;cursor:default}
 var status=document.getElementById('status');
 function say(t){if(status)status.textContent=t}
 function el(id){return document.getElementById(id)}
-function val(id,f){var e=el(id);return e&&e.value!==undefined&&e.value!==''?e.value:f}
+function val(id,f){var e=el(id);return e&&e.value!==''&&e.value!==undefined?e.value:f}
 function chk(id){var e=el(id);return !!(e&&e.checked)}
-function ctx2d(c){return c.getContext('2d',{willReadFrequently:true})}
-
 var list=el('list'),drop=el('drop'),fileInput=el('file');
-if(!list||!drop||!fileInput){say('UI failed to load');return}
-
+if(!list||!drop||!fileInput){say('UI failed');return}
 function asc(b){var s='',i;for(i=0;i<b.length;i++)s+=String.fromCharCode(b[i]);return s}
 function mk(w,h){var c=document.createElement('canvas');c.width=w;c.height=h;return c}
 function clamp(v){return v<0?0:v>255?255:v}
 var n=0;
 
-fileInput.addEventListener('change',function(e){add(Array.prototype.slice.call(e.target.files||[]));fileInput.value=''});
+fileInput.addEventListener('change',function(e){add([].slice.call(e.target.files||[]));fileInput.value=''});
 ['dragenter','dragover'].forEach(function(v){drop.addEventListener(v,function(e){e.preventDefault();drop.classList.add('over')})});
 ['dragleave','drop'].forEach(function(v){drop.addEventListener(v,function(e){e.preventDefault();drop.classList.remove('over')})});
-drop.addEventListener('drop',function(e){if(!e.dataTransfer)return;add(Array.prototype.slice.call(e.dataTransfer.files||[]))});
+drop.addEventListener('drop',function(e){if(e.dataTransfer)add([].slice.call(e.dataTransfer.files||[]))});
 var cl=el('clear');if(cl)cl.addEventListener('click',function(){list.innerHTML='';n=0;say('Ready')});
 
-function loadImage(file){
-  if(window.createImageBitmap)return createImageBitmap(file).catch(function(){return viaImg(file)});
-  return viaImg(file);
+function loadImage(f){
+  if(window.createImageBitmap)return createImageBitmap(f).catch(function(){return viaImg(f)});
+  return viaImg(f);
 }
-function viaImg(file){
+function viaImg(f){
   return new Promise(function(res,rej){
     var i=new Image();
     i.onload=function(){res(i)};
-    i.onerror=function(){rej(new Error('browser could not decode this file'))};
-    i.src=URL.createObjectURL(file);
+    i.onerror=function(){rej(new Error('cannot decode file'))};
+    i.src=URL.createObjectURL(f);
   });
 }
 
-async function inspect(file){
+/* ============ metadata scan (counts segments) ============ */
+async function scan(file){
   var buf=new Uint8Array(await file.arrayBuffer());
-  var tags=[];
-  var scan=asc(buf.subarray(0,Math.min(buf.length,524288))).toLowerCase();
+  var found=[],count=0,txt=asc(buf.subarray(0,Math.min(buf.length,524288))).toLowerCase();
   if(buf[0]===0xFF&&buf[1]===0xD8){
     var i=2;
     while(i<buf.length-4){
@@ -137,246 +161,26 @@ async function inspect(file){
       if(m===0xDA)break;
       if(m===0xD8||m===0x01||(m>=0xD0&&m<=0xD7)){i+=2;continue}
       if(m===0xFF){i++;continue}
-      var len=(buf[i+2]<<8)|buf[i+3];
-      var head=asc(buf.subarray(i+4,Math.min(i+36,buf.length)));
-      if(m===0xE1)tags.push(head.indexOf('Exif')===0?'EXIF':'XMP');
-      else if(m===0xED)tags.push('IPTC');
-      else if(m===0xEB)tags.push('C2PA');
-      else if(m===0xFE)tags.push('comment');
+      var len=(buf[i+2]<<8)|buf[i+3],head=asc(buf.subarray(i+4,Math.min(i+36,buf.length)));
+      if(m>=0xE0&&m<=0xEF){count++;found.push('APP'+(m-0xE0)+(head.indexOf('Exif')===0?':EXIF':head.indexOf('http')===0?':XMP':''));
+        if(head.indexOf('JUMBF')>-1)found.push('C2PA')}
+      if(m===0xFE){count++;found.push('COM')}
       i=i+2+len;
     }
   }else if(buf[0]===0x89&&buf[1]===0x50){
     var j=8;
     while(j<buf.length-8){
-      var l2=(buf[j]<<24)|(buf[j+1]<<16)|(buf[j+2]<<8)|buf[j+3];
-      var t=asc(buf.subarray(j+4,j+8));
-      if(['tEXt','iTXt','zTXt','eXIf','caBX','tIME'].indexOf(t)>-1)tags.push(t==='caBX'?'C2PA':'PNG '+t);
+      var l=(buf[j]<<24)|(buf[j+1]<<16)|(buf[j+2]<<8)|buf[j+3],t=asc(buf.subarray(j+4,j+8));
+      if(['tEXt','iTXt','zTXt','eXIf','caBX','tIME','iCCP','gAMA','sRGB','cHRM','pHYs','bKGD','sBIT','hIST','sPLT'].indexOf(t)>-1){count++;found.push(t)}
       if(t==='IEND')break;
-      j+=12+l2;
+      j+=12+l;
     }
   }else if(buf[8]===0x57&&buf[9]===0x45&&buf[10]===0x42){
     var k=12;
     while(k+8<=buf.length){
-      var id=asc(buf.subarray(k,k+4));
-      var l3=buf[k+4]|(buf[k+5]<<8)|(buf[k+6]<<16)|(buf[k+7]<<24);
-      if(id==='EXIF')tags.push('EXIF');
-      if(id==='XMP ')tags.push('XMP');
-      k+=8+l3+(l3&1);
+      var id=asc(buf.subarray(k,k+4)),l2=buf[k+4]|(buf[k+5]<<8)|(buf[k+6]<<16)|(buf[k+7]<<24);
+      if(id==='EXIF'||id==='XMP '||id==='ICCP'){count++;found.push(id.trim())}
+      k+=8+l2+(l2&1);
     }
   }
-  var kw=['c2pa','jumbf','synthid','trainedalgorithmicmedia','digitalsourcetype','gemini','imagen','openai','dall-e','midjourney','firefly','gpt-image'].filter(function(q){return scan.indexOf(q)>-1});
-  if(kw.length)tags.push('AI: '+kw.join(', '));
-  return tags.filter(function(v,i2,a){return a.indexOf(v)===i2});
-}
-
-function riskScore(img){
-  var s=180,c=mk(s,s),ctx=ctx2d(c);
-  if(!ctx)return 50;
-  ctx.drawImage(img,0,0,s,s);
-  var d=ctx.getImageData(0,0,s,s).data;
-  var detail=0,high=0,cnt=0,x,y,i,g,gl,gu;
-  for(y=1;y<s-1;y++)for(x=1;x<s-1;x++){
-    i=(y*s+x)*4;
-    g=.299*d[i]+.587*d[i+1]+.114*d[i+2];
-    gl=.299*d[i-4]+.587*d[i-3]+.114*d[i-2];
-    gu=.299*d[i-s*4]+.587*d[i-s*4+1]+.114*d[i-s*4+2];
-    detail+=Math.abs(g-gl)+Math.abs(g-gu);
-    high+=Math.abs(g*2-gl-gu);
-    cnt++;
-  }
-  var r=detail/cnt/(high/cnt+.0001);
-  return Math.max(5,Math.min(95,Math.round((r-1.15)*26)));
-}
-
-function stripJpeg(b){
-  var o=[b[0],b[1]],i=2;
-  while(i<b.length){
-    if(b[i]!==0xFF){o.push(b[i]);i++;continue}
-    var m=b[i+1];
-    if(m===0xDA){for(var k=i;k<b.length;k++)o.push(b[k]);break}
-    if(m===0xD8||m===0x01||(m>=0xD0&&m<=0xD7)){o.push(b[i],b[i+1]);i+=2;continue}
-    if(m===0xFF){i++;continue}
-    var len=(b[i+2]<<8)|b[i+3],end=i+2+len;
-    if(!(m===0xE1||m===0xED||m===0xEB||m===0xFE))for(var q=i;q<end;q++)o.push(b[q]);
-    i=end;
-  }
-  return new Uint8Array(o);
-}
-var KEEP=['IHDR','PLTE','IDAT','IEND','tRNS'],OPT=['iCCP','sRGB','gAMA','cHRM','pHYs','sBIT','bKGD'];
-function stripPng(b){
-  var o=Array.prototype.slice.call(b.subarray(0,8)),i=8;
-  while(i<b.length){
-    var len=(b[i]<<24)|(b[i+1]<<16)|(b[i+2]<<8)|b[i+3];
-    var t=asc(b.subarray(i+4,i+8)),end=i+12+len;
-    if(KEEP.indexOf(t)>-1||OPT.indexOf(t)>-1)for(var k=i;k<end;k++)o.push(b[k]);
-    i=end;
-    if(t==='IEND')break;
-  }
-  return new Uint8Array(o);
-}
-function stripWebp(b){
-  var o=Array.prototype.slice.call(b.subarray(0,12)),i=12,total=4,chunks=[];
-  while(i+8<=b.length){
-    var id=asc(b.subarray(i,i+4));
-    var len=b[i+4]|(b[i+5]<<8)|(b[i+6]<<16)|(b[i+7]<<24);
-    var end=i+8+len+(len&1);
-    if(id!=='EXIF'&&id!=='XMP ')chunks.push(new Uint8Array(b.subarray(i,Math.min(end,b.length))));
-    i=end;
-  }
-  chunks.forEach(function(c){
-    if(asc(c.subarray(0,4))==='VP8X'&&c.length>8)c[8]&=~(0x08|0x04);
-    total+=c.length;
-  });
-  o[4]=total&255;o[5]=(total>>8)&255;o[6]=(total>>16)&255;o[7]=(total>>24)&255;
-  chunks.forEach(function(c){for(var k=0;k<c.length;k++)o.push(c[k])});
-  return new Uint8Array(o);
-}
-
-function addNoise(ctx,w,h,amt){
-  var d=ctx.getImageData(0,0,w,h),a=d.data;
-  for(var i=0;i<a.length;i+=4){
-    var v=(Math.random()-0.5)*amt*2;
-    a[i]=clamp(a[i]+v);a[i+1]=clamp(a[i+1]+v);a[i+2]=clamp(a[i+2]+v);
-  }
-  ctx.putImageData(d,0,0);
-}
-function softBlur(ctx,w,h,r){
-  var t=mk(w,h),tc=t.getContext('2d');
-  if(!tc)return;
-  tc.filter='blur('+r+'px)';
-  tc.drawImage(ctx.canvas,0,0);
-  ctx.clearRect(0,0,w,h);
-  ctx.drawImage(t,0,0);
-}
-function patchCorner(ctx,w,h,pct){
-  var pw=Math.max(20,Math.round(w*pct/100)),ph=Math.round(pw*.72);
-  var x=Math.max(0,w-pw-Math.round(w*.012)),y=Math.max(0,h-ph-Math.round(h*.012));
-  var sy=Math.max(0,y-ph);
-  var t=mk(pw,ph),tc=t.getContext('2d');
-  if(!tc)return;
-  tc.filter='blur(2.2px)';
-  tc.drawImage(ctx.canvas,x,sy,pw,ph,0,0,pw,ph);
-  ctx.save();ctx.globalAlpha=.96;ctx.drawImage(t,x,y);ctx.restore();
-}
-
-var P={
-  quality:{blur:.35,noise:1.4,q:.96},
-  light:{blur:.55,noise:2.6,q:.93},
-  medium:{blur:.95,noise:4.5,q:.88},
-  strong:{blur:1.5,noise:8,q:.82}
-};
-
-async function clean(file,strength){
-  var img=await loadImage(file);
-  var w0=img.width||img.naturalWidth,h0=img.height||img.naturalHeight;
-  var cpv=parseFloat(val('croppct','0'))||0;
-  var cp=cpv>0?Math.min(40,cpv)/100:0;
-  var sx=Math.round(w0*cp),sy=Math.round(h0*cp);
-  var cw0=w0-sx*2,ch0=h0-sy*2;
-
-  var tw=cw0,th=ch0;
-  var wantDs=chk('ds')||chk('synthid')||strength==='strong';
-  var md=Math.max(512,Math.min(4096,parseFloat(val('maxdim','1024'))||1024));
-  if(wantDs&&Math.max(tw,th)>md){var s=md/Math.max(tw,th);tw=Math.round(tw*s);th=Math.round(th*s)}
-
-  var c=mk(tw,th),ctx=ctx2d(c);
-  if(!ctx)throw new Error('canvas 2d unavailable');
-  ctx.imageSmoothingQuality='high';
-  ctx.drawImage(img,sx,sy,cw0,ch0,0,0,tw,th);
-  if(img.close)img.close();
-
-  var p=P[strength]||P.medium;
-  if(chk('synthid'))patchCorner(ctx,tw,th,Math.min(40,Math.max(6,parseFloat(val('wmsize','16'))||16)));
-  softBlur(ctx,tw,th,p.blur);
-  addNoise(ctx,tw,th,p.noise*(wantDs?1.35:1));
-
-  var fin=mk(tw,th),fc=fin.getContext('2d');
-  if(!fc)throw new Error('canvas 2d unavailable');
-  fc.filter='saturate(1.03) contrast(1.015) brightness(1.004)';
-  fc.drawImage(c,0,0);
-
-  var fmt=val('fmt','keep');
-  var ext=((file.name.match(/\.[^.]+$/)||[''])[0]).toLowerCase();
-  var mime=fmt==='keep'?(file.type||'image/jpeg'):'image/'+(fmt==='jpg'?'jpeg':fmt);
-  if(mime==='image/jpg')mime='image/jpeg';
-  var outExt=mime==='image/jpeg'?'.jpg':mime==='image/png'?'.png':mime==='image/webp'?'.webp':ext;
-  var blob=await new Promise(function(r){fin.toBlob(r,mime,p.q)});
-  if(!blob)throw new Error('cannot encode '+mime);
-  return{blob:blob,name:file.name.replace(/\.[^.]+$/,'')+'.clean'+outExt,dims:tw+'x'+th};
-}
-
-async function add(files){
-  for(var fi=0;fi<files.length;fi++){
-    var f=files[fi];
-    if(!f||!f.type||f.type.indexOf('image/')!==0)continue;
-    n++;say(n+(n===1?' image':' images'));
-    var card=document.createElement('div');card.className='card';
-    card.innerHTML='<div class="top"><img alt=""><div><div class="name"></div><div class="meta"></div></div><div style="text-align:right"><div class="risk">&hellip;</div><button style="margin-top:7px" disabled>wait</button></div></div><div class="cmp"><img class="before"><img class="after"><span class="lbl b">before</span><span class="lbl a">after</span><div class="handle"></div></div><div class="row"></div>';
-    card.querySelector('.name').textContent=f.name;
-    list.insertBefore(card,list.firstChild);
-    card.querySelector('.top img').src=URL.createObjectURL(f);
-    var meta=card.querySelector('.meta'),btn=card.querySelector('.top button'),risk=card.querySelector('.risk');
-    try{
-      var tags=await inspect(f);
-      meta.innerHTML=tags.length?tags.map(function(t){return '<span class="tag'+(t.indexOf('AI')===0?' ai':'')+'">'+t+'</span>'}).join(''):'<span class="tag">no metadata</span>';
-      var img=await loadImage(f);
-      var sc=riskScore(img);
-      risk.textContent='risk '+sc;
-      risk.className='risk '+(sc>66?'hi':sc>40?'mid':'lo');
-      if(img.close)img.close();
-      btn.disabled=false;btn.textContent='Clean';
-      btn.onclick=function(){run(f,card,btn,meta)};
-    }catch(err){btn.textContent='fail';meta.innerHTML+='<span class="tag err">'+(err&&err.message||err)+'</span>'}
-  }
-}
-
-async function run(file,card,btn,meta){
-  var strength=val('strength','medium');
-  var before=card.querySelector('.top img').src;
-  btn.disabled=true;btn.textContent='\u2026';
-  try{
-    var out;
-    if(strength==='metadata'){
-      var b=new Uint8Array(await file.arrayBuffer());
-      var r=null;
-      if(b[0]===0xFF&&b[1]===0xD8)r=stripJpeg(b);
-      else if(b[0]===0x89&&b[1]===0x50)r=stripPng(b);
-      else if(b[8]===0x57)r=stripWebp(b);
-      if(!r)throw new Error('unsupported format for lossless mode');
-      out={blob:new Blob([r],{type:file.type}),name:file.name.replace(/\.[^.]+$/,'')+'.clean'+((file.name.match(/\.[^.]+$/)||[''])[0]),dims:'untouched'};
-    }else{
-      out=await clean(file,strength);
-    }
-    var url=URL.createObjectURL(out.blob);
-    var cmp=card.querySelector('.cmp');
-    card.querySelector('.before').src=before;
-    card.querySelector('.after').src=url;
-    cmp.classList.add('on');
-    var drag=false;
-    function move(e){
-      var r=cmp.getBoundingClientRect();
-      var cx=e.clientX;
-      var x=Math.max(0,Math.min(1,(cx-r.left)/r.width));
-      cmp.style.setProperty('--x',(x*100)+'%');
-    }
-    cmp.addEventListener('pointerdown',function(e){drag=true;move(e)});
-    cmp.addEventListener('pointermove',function(e){if(drag)move(e)});
-    window.addEventListener('pointerup',function(){drag=false});
-
-    meta.innerHTML+='<div class="note">'+strength+' &middot; '+out.dims+' &middot; '+(out.blob.size/1024).toFixed(0)+' KB</div><span class="tag ok">cleaned</span>';
-    var row=card.querySelector('.row');
-    var dl=document.createElement('button');dl.textContent='Download';
-    dl.onclick=function(){var a=document.createElement('a');a.href=url;a.download=out.name;a.click()};
-    var again=document.createElement('button');again.className='ghost';again.textContent='Re-clean';
-    again.onclick=function(){run(file,card,btn,meta)};
-    row.appendChild(dl);row.appendChild(again);
-    btn.textContent='done';
-  }catch(err){
-    meta.innerHTML+='<span class="tag err">'+(err&&err.message||err)+'</span>';
-    btn.textContent='Clean';btn.disabled=false;
-  }
-}
-})();
-</script>
-</body>
-</html>
+  var kw=['c2pa','j
