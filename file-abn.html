@@ -1,0 +1,35 @@
+
+<div class="wrap">
+<header>
+<h1>Metadata Stripper</h1>
+<p>Strips EXIF, XMP, IPTC, C2PA/JUMBF, PNG text chunks and AI provenance tags. Runs entirely in your browser — no upload, no server, no cost.</p>
+</header>
+<div class="drop" id="drop">
+<input type="file" id="file" accept="image/*" multiple="" hidden="">
+<strong>Drop AI images here</strong>
+<span>or click to pick files</span>
+</div>
+<div class="opts">
+<label>Mode
+<select id="mode">
+<option value="lossless">Lossless strip (pixels untouched)</option>
+<option value="deep">Deep clean (re-encode everything)</option>
+</select></label>
+<label>Output format
+<select id="fmt">
+<option value="keep">keep original</option>
+<option value="png">PNG</option>
+<option value="jpeg">JPEG</option>
+<option value="webp">WebP</option>
+</select></label>
+<label>Quality <input type="range" id="q" min="50" max="100" value="95"></label>
+<label class="chk"><input type="checkbox" id="keepicc" checked=""> Keep ICC color profile</label>
+<label class="chk"><input type="checkbox" id="crop"> Crop edges</label>
+<label>Crop % each side <input type="number" id="croppct" value="6" min="0" max="40"></label>
+<label class="chk"><input type="checkbox" id="patch"> Patch corner watermark</label>
+<label>Patch size % <input type="number" id="patchpct" value="18" min="5" max="40"></label>
+</div>
+<div id="list"></div>
+</div>
+
+
