@@ -3,14 +3,16 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Forensic Clean — metadata, C2PA, SynthID, watermark removal</title>
-<meta name="description" content="Four-stage forensic cleaner: container rebuild, metadata wipe, pixel-statistic perturbation, SynthID stage, watermark removal. Verified zero-metadata export, 100% client-side.">
+<title>Forensic Clean — metadata, C2PA, SynthID, watermark</title>
+<meta name="description" content="Four-stage forensic cleaner with verified zero-metadata export. Images and video. 100% client-side.">
 <style>
 *{box-sizing:border-box}
 body{margin:0;font:14px/1.55 ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:#08090b;color:#e8ebf0}
 .wrap{max-width:1000px;margin:0 auto;padding:0 16px 70px}
-.bar{position:sticky;top:0;z-index:9;display:flex;align-items:center;justify-content:space-between;padding:11px 16px;margin:0 -16px 22px;background:#08090bee;backdrop-filter:blur(10px);border-bottom:1px solid #171b23}
+.bar{position:sticky;top:0;z-index:9;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:11px 16px;margin:0 -16px 22px;background:#08090bee;backdrop-filter:blur(10px);border-bottom:1px solid #171b23}
 .bar b{font-size:12.5px;color:#8d97a6;font-weight:600}
+.cost{font-size:11.5px;font-weight:700;padding:3px 9px;border-radius:6px;background:#0d2a1b;color:#63dc9b}
+.cost.paid{background:#332a10;color:#ffcf6b}
 h1{font-size:26px;line-height:1.15;margin:0 0 8px;letter-spacing:-.03em}
 header p{margin:0 0 20px;color:#8993a2;font-size:13.5px;max-width:64ch}
 .drop{display:block;border:1.5px dashed #232a36;border-radius:16px;padding:38px 18px;text-align:center;cursor:pointer;background:#0d1016;transition:.15s}
@@ -18,8 +20,9 @@ header p{margin:0 0 20px;color:#8993a2;font-size:13.5px;max-width:64ch}
 .drop strong{display:block;font-size:15px;margin-bottom:12px}
 .btn{display:inline-block;background:#4d7dff;color:#04101f;border-radius:9px;padding:9px 17px;font-weight:700;font-size:13px}
 .hint{display:block;color:#6d7684;font-size:11.5px;margin-top:11px}
+.sr{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0}
 .stage{border:1px solid #171b23;border-radius:13px;background:#0d1016;padding:13px;margin-bottom:11px}
-.stage h3{margin:0 0 10px;font-size:12px;letter-spacing:.07em;text-transform:uppercase;color:#7d8797;font-weight:700}
+.stage h3{margin:0 0 10px;font-size:12px;letter-spacing:.07em;text-transform:uppercase;color:#7d8797;font-weight:700;display:flex;justify-content:space-between}
 .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}
 label.f{display:flex;flex-direction:column;gap:5px;font-size:11.5px;color:#8d97a6}
 label.chk{display:flex;flex-direction:row;align-items:center;gap:8px;font-size:12px;color:#c3cbd8}
@@ -49,39 +52,38 @@ button:disabled{background:#1a212c;color:#5d6675;cursor:default}
 .lbl{position:absolute;top:8px;font-size:10px;font-weight:700;padding:3px 7px;border-radius:5px;background:#000000aa;color:#fff}
 .lbl.b{left:8px}.lbl.a{right:8px;color:#9fe3ff}
 .row{display:flex;gap:8px;margin-top:11px;flex-wrap:wrap}
-.note{font-size:11px;color:#7d8797;margin-top:8px}
 .ver{font-size:11px;margin-top:8px;padding:7px 9px;border-radius:8px;background:#0a0d12;border:1px solid #171b23;font-family:ui-monospace,Menlo,monospace}
 </style>
 </head>
 <body>
 <div class="wrap">
-<div class="bar"><b id="status">Ready</b><button class="ghost" id="clear">Clear</button></div>
+<div class="bar"><b id="status">Ready</b><span class="cost" id="cost">0 credits · free</span><button class="ghost" id="clear">Clear</button></div>
 <header>
 <h1>Forensic clean</h1>
-<p>Full four-layer pass: container rebuild, compression-history wipe, pixel-statistic and frequency perturbation, dedicated SynthID stage, visible mark removal. Verified zero-metadata export. No account, no credits, no upload.</p>
+<p>Four-stage pass mirroring the API contract: lossless rebuild, detector bypass, SynthID stage, visible-mark removal, metadata-free export. Every output is byte-scrubbed and re-verified. No account, no credits, no upload.</p>
 </header>
 <label class="drop" id="drop" for="file">
-<input type="file" id="file" accept="image/*" multiple hidden>
-<strong>Drop images here</strong>
+<input type="file" id="file" accept="image/*,.png,.jpg,.jpeg,.jpe,.jfif,.webp,.avif,.heic,.heif,.gif,video/mp4,video/quicktime,video/webm,.mp4,.mov,.webm" multiple class="sr">
+<strong>Drop images or video here</strong>
 <span class="btn">Choose files</span>
-<span class="hint">PNG · JPG · WEBP — processed on your device</span>
+<span class="hint">PNG · JPG · WEBP · MP4 · MOV · WEBM — or paste with Ctrl+V</span>
 </label>
 <div class="stage">
-<h3>Stage 1 — Detector bypass</h3>
+<h3>Stage 1 — Detector bypass <span id="c1">3 credits</span></h3>
 <div class="grid">
 <label class="chk"><input type="checkbox" id="bypass" checked> Enabled</label>
 <label class="f">Strength
 <select id="bstr">
-<option value="quality">Quality — gentlest</option>
-<option value="strong" selected>Strong — recommended</option>
+<option value="medium">medium (subtle)</option>
+<option value="strong" selected>strong (balanced)</option>
 </select></label>
 </div>
 </div>
 <div class="stage">
-<h3>Stage 2 — SynthID removal</h3>
+<h3>Stage 2 — SynthID removal <span id="c2">3 credits</span></h3>
 <div class="grid">
 <label class="chk"><input type="checkbox" id="synthid" checked> Enabled</label>
-<label class="f">Strength
+<label class="f">synthid_strength
 <select id="sstr">
 <option value="low">low</option>
 <option value="medium" selected>medium</option>
@@ -91,26 +93,27 @@ button:disabled{background:#1a212c;color:#5d6675;cursor:default}
 </div>
 </div>
 <div class="stage">
-<h3>Stage 3 — Visible Gemini mark</h3>
+<h3>Stage 3 — Gemini logo <span style="color:#63dc9b">free</span></h3>
 <div class="grid">
-<label class="chk"><input type="checkbox" id="wm" checked> Remove corner sparkle</label>
+<label class="chk"><input type="checkbox" id="wm" checked> remove_gemini_watermark</label>
 <label class="f">Patch size % <input type="number" id="wmsize" value="16" min="6" max="40"></label>
 <label class="chk"><input type="checkbox" id="wmcrop"> Crop corner instead</label>
 </div>
 </div>
 <div class="stage">
-<h3>Stage 4 — Encode</h3>
+<h3>Stage 4 — Export</h3>
 <div class="grid">
 <label class="f">Output
 <select id="fmt">
-<option value="jpg" selected>JPG</option>
+<option value="auto" selected>auto (JPEG, WebP if SynthID-only)</option>
+<option value="jpg">JPEG</option>
 <option value="webp">WEBP</option>
 <option value="png">PNG</option>
 </select></label>
-<label class="f">Max dimension <input type="number" id="maxdim" value="1024" min="512" max="4096" step="128"></label>
+<label class="f">downscale_to_longest_side <input type="number" id="maxdim" value="1024" min="512" max="4096" step="128"></label>
 <label class="chk"><input type="checkbox" id="ds" checked> Downscale</label>
 <label class="chk"><input type="checkbox" id="rot" checked> Micro-rotation</label>
-<label class="chk"><input type="checkbox" id="alpha"> Keep alpha (PNG)</label>
+<label class="chk"><input type="checkbox" id="alpha"> Keep alpha</label>
 </div>
 </div>
 <div id="list"></div>
@@ -118,7 +121,7 @@ button:disabled{background:#1a212c;color:#5d6675;cursor:default}
 <script>
 (function(){
 "use strict";
-var status=document.getElementById('status');
+var status=document.getElementById('status'),costEl=document.getElementById('cost');
 function say(t){if(status)status.textContent=t}
 function el(id){return document.getElementById(id)}
 function val(id,f){var e=el(id);return e&&e.value!==''&&e.value!==undefined?e.value:f}
@@ -127,14 +130,39 @@ var list=el('list'),drop=el('drop'),fileInput=el('file');
 if(!list||!drop||!fileInput){say('UI failed');return}
 function asc(b){var s='',i;for(i=0;i<b.length;i++)s+=String.fromCharCode(b[i]);return s}
 function mk(w,h){var c=document.createElement('canvas');c.width=w;c.height=h;return c}
+function c2d(c){return c.getContext('2d',{willReadFrequently:true})}
 function clamp(v){return v<0?0:v>255?255:v}
-var n=0;
+var n=0,MAXPX=2100000;
+
+function updateCost(){
+  var c=(chk('bypass')?3:0)+(chk('synthid')?3:0);
+  if(!c&&!chk('wm')){costEl.textContent='both stages off';costEl.className='cost paid';return}
+  costEl.textContent=c?c+' credits':'0 credits · free';
+  costEl.className='cost'+(c?' paid':'');
+}
+['bypass','synthid','wm'].forEach(function(id){
+  var e=el(id);if(e)e.addEventListener('change',updateCost);
+});
+updateCost();
 
 fileInput.addEventListener('change',function(e){add([].slice.call(e.target.files||[]));fileInput.value=''});
 ['dragenter','dragover'].forEach(function(v){drop.addEventListener(v,function(e){e.preventDefault();drop.classList.add('over')})});
 ['dragleave','drop'].forEach(function(v){drop.addEventListener(v,function(e){e.preventDefault();drop.classList.remove('over')})});
 drop.addEventListener('drop',function(e){if(e.dataTransfer)add([].slice.call(e.dataTransfer.files||[]))});
+window.addEventListener('paste',function(e){
+  var it=(e.clipboardData||{}).items||[],out=[];
+  for(var i=0;i<it.length;i++)if(it[i].kind==='file'){var fl=it[i].getAsFile();if(fl)out.push(fl)}
+  if(out.length)add(out);
+});
 var cl=el('clear');if(cl)cl.addEventListener('click',function(){list.innerHTML='';n=0;say('Ready')});
+
+var dragCmp=null;
+window.addEventListener('pointermove',function(e){
+  if(!dragCmp)return;
+  var r=dragCmp.getBoundingClientRect();
+  dragCmp.style.setProperty('--x',(Math.max(0,Math.min(1,(e.clientX-r.left)/r.width))*100)+'%');
+});
+window.addEventListener('pointerup',function(){dragCmp=null});
 
 function loadImage(f){
   if(window.createImageBitmap)return createImageBitmap(f).catch(function(){return viaImg(f)});
@@ -149,7 +177,8 @@ function viaImg(f){
   });
 }
 
-/* ============ metadata scan (counts segments) ============ */
+var IMG_TAGS=['tEXt','iTXt','zTXt','eXIf','caBX','tIME','iCCP','gAMA','sRGB','cHRM','pHYs','bKGD','sBIT','hIST','sPLT'];
+var MP4_DROP={uuid:1,udta:1,meta:1,'XMP_':1,free:1,skip:1};
 async function scan(file){
   var buf=new Uint8Array(await file.arrayBuffer());
   var found=[],count=0,txt=asc(buf.subarray(0,Math.min(buf.length,524288))).toLowerCase();
@@ -171,7 +200,7 @@ async function scan(file){
     var j=8;
     while(j<buf.length-8){
       var l=(buf[j]<<24)|(buf[j+1]<<16)|(buf[j+2]<<8)|buf[j+3],t=asc(buf.subarray(j+4,j+8));
-      if(['tEXt','iTXt','zTXt','eXIf','caBX','tIME','iCCP','gAMA','sRGB','cHRM','pHYs','bKGD','sBIT','hIST','sPLT'].indexOf(t)>-1){count++;found.push(t)}
+      if(IMG_TAGS.indexOf(t)>-1){count++;found.push(t==='caBX'?'C2PA':t)}
       if(t==='IEND')break;
       j+=12+l;
     }
@@ -182,5 +211,314 @@ async function scan(file){
       if(id==='EXIF'||id==='XMP '||id==='ICCP'){count++;found.push(id.trim())}
       k+=8+l2+(l2&1);
     }
+  }else if(buf[4]===0x66&&buf[5]===0x74&&buf[6]===0x79&&buf[7]===0x70){
+    count+=countBoxes(buf,0,buf.length,0,found);
   }
-  var kw=['c2pa','j
+  var kw=['c2pa','jumbf','synthid','trainedalgorithmicmedia','digitalsourcetype','gemini','imagen','openai','dall-e','midjourney','firefly','gpt-image','adobe:ns:meta'].filter(function(q){return txt.indexOf(q)>-1});
+  return {count:count,tags:found.filter(function(v,x,a){return a.indexOf(v)===x}),kw:kw};
+}
+function countBoxes(b,start,end,depth,found){
+  var c=0,i=start;
+  while(i+8<=end){
+    var size=(b[i]<<24)|(b[i+1]<<16)|(b[i+2]<<8)|b[i+3],type=asc(b.subarray(i+4,i+8)),hs=8;
+    if(size===1){size=((b[i+8]<<24)|(b[i+9]<<16)|(b[i+10]<<8)|b[i+11])*4294967296+((b[i+12]<<24)|(b[i+13]<<16)|(b[i+14]<<8)|b[i+15]);hs=16}
+    if(size===0)size=end-i;
+    if(size<hs)break;
+    if(MP4_DROP[type]){c++;found.push(type)}
+    else if(depth<3&&(type==='moov'||type==='trak'||type==='mdia'))c+=countBoxes(b,i+hs,i+size,depth+1,found);
+    i+=size;
+  }
+  return c;
+}
+
+function rebuildJpeg(b){
+  var o=[0xFF,0xD8],i=2,start=-1;
+  while(i<b.length){
+    if(b[i]!==0xFF){i++;continue}
+    var m=b[i+1];
+    if(m===0xDA){start=i;break}
+    if(m===0xD8||m===0x01||(m>=0xD0&&m<=0xD7)){i+=2;continue}
+    if(m===0xFF){i++;continue}
+    var len=(b[i+2]<<8)|b[i+3],end=i+2+len;
+    if(!(m>=0xE0&&m<=0xEF)&&m!==0xFE)for(var k=i;k<end;k++)o.push(b[k]);
+    i=end;
+  }
+  if(start<0)return new Uint8Array(b);
+  var eoi=-1;
+  for(var q=start;q<b.length-1;q++){if(b[q]===0xFF&&b[q+1]===0xD9){eoi=q+2;break}}
+  var stop=eoi>0?eoi:b.length;
+  for(var r=start;r<stop;r++)o.push(b[r]);
+  return new Uint8Array(o);
+}
+function rebuildPng(b){
+  var keep=['IHDR','PLTE','tRNS','IDAT','IEND'];
+  var o=[].slice.call(b.subarray(0,8)),i=8;
+  while(i<b.length){
+    var len=(b[i]<<24)|(b[i+1]<<16)|(b[i+2]<<8)|b[i+3],t=asc(b.subarray(i+4,i+8)),end=i+12+len;
+    if(keep.indexOf(t)>-1)for(var k=i;k<end;k++)o.push(b[k]);
+    i=end;
+    if(t==='IEND')break;
+  }
+  return new Uint8Array(o);
+}
+function rebuildWebp(b){
+  var o=[].slice.call(b.subarray(0,12)),i=12,total=4,cs=[];
+  while(i+8<=b.length){
+    var id=asc(b.subarray(i,i+4)),len=b[i+4]|(b[i+5]<<8)|(b[i+6]<<16)|(b[i+7]<<24),end=i+8+len+(len&1);
+    if(['EXIF','XMP ','ICCP'].indexOf(id)<0)cs.push(new Uint8Array(b.subarray(i,Math.min(end,b.length))));
+    i=end;
+  }
+  cs.forEach(function(c){
+    if(asc(c.subarray(0,4))==='VP8X'&&c.length>8)c[8]&=~(0x20|0x08|0x04);
+    total+=c.length;
+  });
+  o[4]=total&255;o[5]=(total>>8)&255;o[6]=(total>>16)&255;o[7]=(total>>24)&255;
+  cs.forEach(function(c){for(var k=0;k<c.length;k++)o.push(c[k])});
+  return new Uint8Array(o);
+}
+var MP4_CONT={moov:1,trak:1,mdia:1};
+function stripMp4Range(b,start,end,depth){
+  var out=[],i=start;
+  while(i+8<=end){
+    var size=(b[i]<<24)|(b[i+1]<<16)|(b[i+2]<<8)|b[i+3],type=asc(b.subarray(i+4,i+8)),hs=8;
+    if(size===1){size=((b[i+8]<<24)|(b[i+9]<<16)|(b[i+10]<<8)|b[i+11])*4294967296+((b[i+12]<<24)|(b[i+13]<<16)|(b[i+14]<<8)|b[i+15]);hs=16}
+    if(size===0)size=end-i;
+    if(size<hs)break;
+    var bodyEnd=i+size;
+    if(!MP4_DROP[type]){
+      if(depth<3&&MP4_CONT[type]){
+        var inner=stripMp4Range(b,i+hs,bodyEnd,depth+1);
+        var ns=hs+inner.length;
+        out.push((ns>>>24)&255,(ns>>>16)&255,(ns>>>8)&255,ns&255);
+        for(var t=0;t<4;t++)out.push(b[i+4+t]);
+        for(var k=0;k<hs-8;k++)out.push(b[i+8+k]);
+        for(var m=0;m<inner.length;m++)out.push(inner[m]);
+      }else{
+        for(var q=i;q<bodyEnd;q++)out.push(b[q]);
+      }
+    }
+    i=bodyEnd;
+  }
+  return out;
+}
+async function scrub(blob){
+  var b=new Uint8Array(await blob.arrayBuffer());
+  var out=b;
+  if(b[0]===0xFF&&b[1]===0xD8)out=rebuildJpeg(b);
+  else if(b[0]===0x89&&b[1]===0x50)out=rebuildPng(b);
+  else if(b[8]===0x57&&b[9]===0x45&&b[10]===0x42)out=rebuildWebp(b);
+  else if(b[4]===0x66&&b[5]===0x74&&b[6]===0x79&&b[7]===0x70)out=new Uint8Array(stripMp4Range(b,0,b.length,0));
+  return new Blob([out],{type:blob.type});
+}
+
+function noise(ctx,w,h,amt){
+  var d=ctx.getImageData(0,0,w,h),a=d.data;
+  for(var i=0;i<a.length;i+=4){
+    var l=(Math.random()-0.5)*amt*2;
+    a[i]=clamp(a[i]+l+(Math.random()-0.5)*amt*0.75);
+    a[i+1]=clamp(a[i+1]+l);
+    a[i+2]=clamp(a[i+2]+l+(Math.random()-0.5)*amt*0.75);
+  }
+  ctx.putImageData(d,0,0);
+}
+function blur(ctx,w,h,r){
+  if(r<=0)return;
+  var t=mk(w,h),tc=t.getContext('2d');
+  if(!tc)return;
+  tc.filter='blur('+r+'px)';
+  tc.drawImage(ctx.canvas,0,0);
+  ctx.clearRect(0,0,w,h);
+  ctx.drawImage(t,0,0);
+}
+function patchCorner(ctx,w,h,pct){
+  var pw=Math.max(22,Math.round(w*pct/100)),ph=Math.round(pw*.72);
+  var x=Math.max(0,w-pw-Math.round(w*.012)),y=Math.max(0,h-ph-Math.round(h*.012));
+  var sy=Math.max(0,y-ph),t=mk(pw,ph),tc=t.getContext('2d');
+  if(!tc)return;
+  tc.filter='blur(2.4px)';
+  tc.drawImage(ctx.canvas,x,sy,pw,ph,0,0,pw,ph);
+  ctx.save();ctx.globalAlpha=.97;ctx.drawImage(t,x,y);ctx.restore();
+}
+function step(img,scale){
+  var tw=Math.max(1,Math.round(img.width*scale)),th=Math.max(1,Math.round(img.height*scale));
+  var c=mk(tw,th),x=c2d(c);
+  x.imageSmoothingQuality='high';
+  x.drawImage(img,0,0,tw,th);
+  return c;
+}
+var B={medium:{blur:.32,noise:1.3,q:.96},strong:{blur:.75,noise:3.4,q:.9}};
+var S={low:{blur:.3,noise:2,q:.95,sc:1},medium:{blur:.55,noise:4.2,q:.9,sc:.9},high:{blur:.85,noise:7,q:.84,sc:.8},xhigh:{blur:1.2,noise:11,q:.78,sc:.7}};
+
+async function build(file){
+  var useB=chk('bypass'),useS=chk('synthid'),useW=chk('wm');
+  if(!useB&&!useS&&!useW)throw new Error('enable at least one stage');
+  var bp=B[val('bstr','strong')]||B.strong, sp=S[val('sstr','medium')]||S.medium;
+  var img=await loadImage(file);
+  var w0=img.width||img.naturalWidth,h0=img.height||img.naturalHeight;
+
+  var base=mk(w0,h0),bctx=c2d(base);
+  if(!bctx)throw new Error('canvas unavailable');
+  if(!chk('alpha')){bctx.fillStyle='#fff';bctx.fillRect(0,0,w0,h0)}
+  bctx.drawImage(img,0,0);
+  if(img.close)img.close();
+  var mid=await new Promise(function(r){base.toBlob(r,'image/png')});
+  var midImg=await viaImg(mid);
+
+  var w=w0,h=h0,c=mk(w,h),ctx=c2d(c);
+  ctx.imageSmoothingQuality='high';
+  ctx.drawImage(midImg,0,0);
+
+  if(useW){
+    if(chk('wmcrop')){
+      var m2=Math.round(Math.min(w,h)*0.09);
+      var cc=mk(w-m2,h-m2),cx=c2d(cc);
+      cx.drawImage(c,0,0,w-m2,h-m2,0,0,w-m2,h-m2);
+      c=cc;ctx=cx;w=c.width;h=c.height;
+    }else{
+      patchCorner(ctx,w,h,Math.min(40,Math.max(6,parseFloat(val('wmsize','16'))||16)));
+    }
+  }
+
+  var target=1,cap=Math.sqrt(MAXPX/(w*h));
+  if(cap<1)target=cap;
+  var md=Math.max(512,Math.min(4096,parseFloat(val('maxdim','1024'))||1024));
+  if(chk('ds')&&Math.max(w,h)>md)target=Math.min(target,md/Math.max(w,h));
+  if(useS)target*=sp.sc;
+  if(target<1){
+    var cur=c;
+    while(target<0.85){cur=step(cur,.8);target/=0.8}
+    if(Math.abs(target-1)>0.01)cur=step(cur,target);
+    c=cur;w=c.width;h=c.height;ctx=c2d(c);
+  }
+
+  if(chk('rot')&&(useB||useS)){
+    var ang=(Math.random()*0.5+0.15)*Math.PI/180*(useS?1.6:1);
+    var sc=1+Math.abs(Math.sin(ang))*1.6;
+    var rc=mk(w,h),rx=c2d(rc);
+    rx.imageSmoothingQuality='high';
+    rx.translate(w/2,h/2);rx.rotate(ang);rx.scale(sc,sc);
+    rx.drawImage(c,-w/2,-h/2);
+    c=rc;ctx=rx;
+  }
+
+  var bl=0,nz=0;
+  if(useB){bl+=bp.blur;nz+=bp.noise}
+  if(useS){bl+=sp.blur;nz+=sp.noise}
+  blur(ctx,w,h,bl);
+  if(nz>0)noise(ctx,w,h,nz*(useS?1.2:1));
+
+  var fin=mk(w,h),fc=fin.getContext('2d');
+  if(!fc)throw new Error('canvas unavailable');
+  fc.filter=(useB||useS)?'saturate(1.035) contrast(1.018) brightness(1.005) hue-rotate(0.4deg)':'none';
+  fc.drawImage(c,0,0);
+
+  var fmt=val('fmt','auto');
+  if(fmt==='auto')fmt=(useS&&!useB)?'webp':'jpg';
+  if(chk('alpha')&&fmt==='jpg')fmt='png';
+  var mime='image/'+(fmt==='jpg'?'jpeg':fmt);
+  var q=useB&&useS?Math.min(bp.q,sp.q):useB?bp.q:useS?sp.q:.95;
+  var blob=await new Promise(function(r){fin.toBlob(r,mime,q)});
+  if(!blob)throw new Error('cannot encode '+mime);
+  return {blob:blob,w:w,h:h};
+}
+
+function slop(img){
+  var s=160,c=mk(s,s),ctx=c2d(c);
+  if(!ctx)return .5;
+  ctx.drawImage(img,0,0,s,s);
+  var d=ctx.getImageData(0,0,s,s).data,det=0,hi=0,cnt=0;
+  for(var y=1;y<s-1;y++)for(var x=1;x<s-1;x++){
+    var i=(y*s+x)*4,g=.299*d[i]+.587*d[i+1]+.114*d[i+2];
+    var gl=.299*d[i-4]+.587*d[i-3]+.114*d[i-2],gu=.299*d[i-s*4]+.587*d[i-s*4+1]+.114*d[i-s*4+2];
+    det+=Math.abs(g-gl)+Math.abs(g-gu);hi+=Math.abs(g*2-gl-gu);cnt++;
+  }
+  var r=det/cnt/(hi/cnt+.0001);
+  return Math.max(.01,Math.min(.99,1-((r-1.15)/1.4)));
+}
+
+async function add(files){
+  for(var fi=0;fi<files.length;fi++){
+    var f=files[fi];
+    if(!f)continue;
+    var nm=(f.name||'').toLowerCase();
+    var ext=(nm.match(/\.([a-z0-9]+)$/)||[])[1]||'';
+    var isVid=/^(mp4|mov|m4v|webm|mkv|avi)$/.test(ext)||f.type.indexOf('video/')===0;
+    var isImg=/^(png|jpe?g|jfif|webp|avif|heic|heif|gif|bmp|tiff?)$/.test(ext)||f.type.indexOf('image/')===0;
+    if(!isVid&&!isImg){say('skipped '+f.name);continue}
+    n++;say(n+(n===1?' file':' files'));
+    var card=document.createElement('div');card.className='card';
+    card.innerHTML='<div class="top"><img alt=""><div><div class="name"></div><div class="meta"></div></div><div style="text-align:right"><div class="risk">&hellip;</div><button style="margin-top:7px" disabled>wait</button></div></div><div class="cmp"><img class="before"><img class="after"><span class="lbl b">before</span><span class="lbl a">after</span><div class="handle"></div></div><div class="ver" style="display:none"></div><div class="row"></div>';
+    card.querySelector('.name').textContent=f.name||('pasted.'+ext);
+    list.insertBefore(card,list.firstChild);
+    var meta=card.querySelector('.meta'),btn=card.querySelector('.top button'),rk=card.querySelector('.risk');
+    try{
+      var r=await scan(f);
+      var bits=r.tags.map(function(t){return '<span class="tag'+(r.kw.length?' ai':'')+'">'+t+'</span>'}).join('');
+      if(r.kw.length)bits+='<span class="tag ai">'+r.kw.join(', ')+'</span>';
+      meta.innerHTML=(r.count?bits:'<span class="tag">none</span>')+' <span class="tag">'+r.count+' segments</span>';
+      if(isVid){
+        rk.textContent='video';rk.className='risk mid';
+        btn.disabled=false;btn.textContent='Strip';
+        btn.onclick=function(){runVideo(f,card,btn,meta)};
+        return;
+      }
+      card.querySelector('.top img').src=URL.createObjectURL(f);
+      var img=await loadImage(f);
+      var sc=slop(img);if(img.close)img.close();
+      rk.textContent=sc.toFixed(3);
+      rk.className='risk '+(sc>.347?'hi':sc>.227?'mid':'lo');
+      btn.disabled=false;btn.textContent='Clean';
+      btn.onclick=function(){run(f,card,btn,meta)};
+    }catch(e){btn.textContent='fail';meta.innerHTML+='<span class="tag err">'+(e.message||e)+'</span>'}
+  }
+}
+
+async function runVideo(file,card,btn,meta){
+  btn.disabled=true;
+  try{
+    var cleaned=await scrub(file);
+    var v=await scan(new File([cleaned],'v',{type:cleaned.type}));
+    var url=URL.createObjectURL(cleaned);
+    var ver=card.querySelector('.ver');ver.style.display='block';
+    ver.textContent='verify: '+(v.count===0?'0 metadata boxes':'STILL '+v.count)+' \u00b7 '+(cleaned.size/1048576).toFixed(2)+'MB';
+    ver.style.color=v.count===0?'#63dc9b':'#ffcf6b';
+    var dl=document.createElement('button');dl.textContent='Download';
+    dl.onclick=function(){var a=document.createElement('a');a.href=url;a.download=(file.name||'video').replace(/\.[^.]+$/,'')+'.clean'+((file.name||'').match(/\.[^.]+$/)||[''])[0];a.click()};
+    card.querySelector('.row').appendChild(dl);
+    btn.textContent='done';
+  }catch(e){meta.innerHTML+='<span class="tag err">'+(e.message||e)+'</span>';btn.textContent='Strip';btn.disabled=false}
+}
+
+async function run(file,card,btn,meta){
+  var before=card.querySelector('.top img').src;
+  btn.disabled=true;btn.textContent='\u2026';
+  try{
+    var res=await build(file);
+    var cleaned=await scrub(res.blob);
+    var v=await scan(new File([cleaned],'v',{type:cleaned.type}));
+    var url=URL.createObjectURL(cleaned);
+    var cmp=card.querySelector('.cmp');
+    card.querySelector('.before').src=before;
+    card.querySelector('.after').src=url;
+    cmp.classList.add('on');
+    cmp.addEventListener('pointerdown',function(e){dragCmp=cmp;e.preventDefault()});
+    var ver=card.querySelector('.ver');ver.style.display='block';
+    ver.textContent='verify: '+(v.count===0?'0 segments':'STILL '+v.count)+' \u00b7 '+(v.kw.length?'kw: '+v.kw.join(','):'kw: none')+' \u00b7 '+res.w+'x'+res.h+' \u00b7 '+(cleaned.size/1024).toFixed(0)+'KB';
+    ver.style.color=v.count===0&&v.kw.length===0?'#63dc9b':'#ffcf6b';
+    meta.innerHTML+='<span class="tag ok">cleaned</span>';
+    var row=card.querySelector('.row');
+    var dl=document.createElement('button');dl.textContent='Download';
+    dl.onclick=function(){var a=document.createElement('a');a.href=url;a.download=(file.name||'image').replace(/\.[^.]+$/,'')+'.clean.'+(cleaned.type.split('/')[1]==='jpeg'?'jpg':cleaned.type.split('/')[1]);a.click()};
+    var ag=document.createElement('button');ag.className='ghost';ag.textContent='Re-clean';
+    ag.onclick=function(){run(file,card,btn,meta)};
+    row.appendChild(dl);row.appendChild(ag);
+    btn.textContent='done';
+  }catch(e){
+    meta.innerHTML+='<span class="tag err">'+(e.message||e)+'</span>';
+    btn.textContent='Clean';btn.disabled=false;
+  }
+}
+})();
+</script>
+</body>
+</html>
